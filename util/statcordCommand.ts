@@ -8,7 +8,7 @@ import {
 import {Status} from "./enums";
 
 export class StatcordCommand {
-	private _status = Status.ACTIVE;
+	private _status: string = Status.ACTIVE;
 	private _data: SlashCommandBuilder;
 	private _execute: (interaction: ChatInputCommandInteraction) => Promise<void>;
 	private _autocomplete: (interaction: AutocompleteInteraction) => Promise<void>;
@@ -22,11 +22,11 @@ export class StatcordCommand {
 		this._contextmenu = contextmenu;
 	}
 
-	get status(): Status {
+	get status(): string {
 		return this._status;
 	}
 
-	setStatus(newStatus: Status): Status {
+	setStatus(newStatus: string): string {
 		this._status = newStatus;
 		return this._status;
 	}

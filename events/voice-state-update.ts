@@ -17,7 +17,7 @@ export default {
 	}
 } satisfies Event<Events.VoiceStateUpdate>;
 
-async function awardVoicePoints(guildId: string, memberId: string, timeNow: Date) {
+export async function awardVoicePoints(guildId: string, memberId: string, timeNow: Date) {
 	const currentData = await getUserGuildValue(guildId, memberId, "voiceseconds", "voicehistory", "voicestart")
 	if(currentData.voicestart == null) {
 		currentData.voicestart = new Date();
@@ -28,9 +28,6 @@ async function awardVoicePoints(guildId: string, memberId: string, timeNow: Date
 	let diff = timeNow.valueOf() - startTime.valueOf();
 	const addScore = Math.floor(diff/1000);
 	let newHistory: number[] = currentData.voicehistory;
-	console.log("currentData", currentData);
-	const currentData2 = await getUserGuildValue(guildId, memberId, "voiceseconds", "voicehistory", "voicestart")
-	console.log("currentData2", currentData2);
 	if (startTime < zero) {
 		const voicestartZero = new Date(startTime).setHours(24, 0, 0, 0)
 		const fullDay = 8.64e7
@@ -47,7 +44,7 @@ async function awardVoicePoints(guildId: string, memberId: string, timeNow: Date
 	newHistory.push(last + Math.floor(diff/1000))
 
 	await setUserGuildValue(guildId, memberId, {
-		voiceseconds: BigInt(currentData.voiceseconds) + BigInt(addScore),
+		voiceseconds: currentData.voiceseconds + addScore,
 		voicehistory: newHistory,
 		voicestart: null
 	})

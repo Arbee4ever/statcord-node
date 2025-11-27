@@ -1,57 +1,76 @@
-import {Elysia, status, t} from 'elysia'
-import swagger from "@elysiajs/swagger";
-import cors from "@elysiajs/cors";
-import {guilds} from './guilds.ts'
-import node from "@elysiajs/node";
-import {client, config} from "../index.ts";
+import Fastify, {type FastifyHttpOptions, type FastifyInstance} from "fastify";
+import fastifyCors from "@fastify/cors";
+import fastifySwagger from "@fastify/swagger";
+import fastifyWebsocket from "@fastify/websocket";
+import {auth} from "./middleware/auth.ts";
+import fastifyApiReference from "@scalar/fastify-api-reference";
+import {guilds} from "./guilds.ts";
 import {logs} from "./logs.ts";
+import {log_file} from "../index.ts";
 
-const standard = new Elysia({adapter: node()})
-    .use(cors())
-    .use(swagger({documentation: {info: {title: "Statcord API Documentation", version: "1.0.0"}}, exclude: /\/v.*/}))
-    .resolve({as: "global"}, async ({headers}): Promise<any> => {
-        if (config.debug) return {user: "Bot"}
-        const authHeader = headers.authorization;
+async function standard(fastify: FastifyInstance, options: FastifyHttpOptions<any>) {
+    fastify
+        .decorateRequest("user", null)
+        .addHook("preHandler", auth)
+        .get("/", (req) => `Hello World!`)
+        .register(guilds, {prefix: "/guilds"})
+        .register(logs, {prefix: "/logs"})
+}
 
-        if (authHeader && (authHeader.startsWith('Bearer ') || authHeader.startsWith('Bot '))) {
-            if (authHeader.substring(4) == client.token) return {user: "Bot"}
+async function v1(fastify: FastifyInstance, options: FastifyHttpOptions<any>) {
+    fastify.register(standard)
+}
 
-            const user = await fetch(`${process.env.DISCORD_API}/users/@me`, {
-                headers: {
-                    Authorization: authHeader
+export let fastify: FastifyInstance;
+
+export async function start() {
+    fastify = Fastify({
+        logger: {
+            transport: {
+                targets: [
+                    {
+                        target: 'pino-pretty',
+                        options: {
+                            destination: log_file.path.toString()
+                        }
+                    },
+                    {
+                        target: 'pino-pretty'
+                    }
+                ],
+            },
+            file: log_file.path.toString(),
+            serializers: {
+                req(request) {
+                    return {
+                        method: request.method,
+                        url: request.url,
+                        headers: request.headers,
+                        host: request.host,
+                        remoteAddress: request.ip,
+                        remotePort: request.socket.remotePort
+                    }
                 }
-            })
-
-            if (user.status >= 200 && user.status <= 299) {
-                return {user: await user.json()};
-            } else {
-                return status(401);
             }
-        } else {
-            return status(401);
         }
     })
-    .onError(({code, error}) => {
-        if (code === 'VALIDATION')
-            return JSON.parse(error.message).summary
-    })
-    .get("/", () => `Hello World!`)
-    .use(guilds)
-    .use(logs)
+        .register(fastifyWebsocket)
+        .register(fastifyCors)
+        .register(v1, {prefix: "/v1"})
+        .register(fastifySwagger, {openapi: {info: {title: "Statcord API Documentation", version: "1.0.0"}}})
+        .register(fastifyApiReference, {routePrefix: "/docs"})
+        .register(standard)
 
-const v1 = new Elysia({adapter: node(), prefix: "/v1"})
-    .use(standard)
-
-const app = new Elysia({adapter: node()})
-    .use(standard)
-    .use(v1)
-    .resolve(({user}) => {
-        if (user != "Bot") {
-            return status(401)
+    await fastify.ready()
+    fastify.listen({port: 8080}, (err, address) => {
+        if (err) {
+            fastify.log.error(err)
+            process.exit(1)
         }
+        fastify.log.info(`API is running at ${address}`)
     })
-    .listen(8080, ({url}) => {
-        console.log(`🦊 Elysia is running at ${url}`)
-    })
+}
 
-export default app;
+export async function stop() {
+    await fastify.close()
+}

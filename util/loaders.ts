@@ -38,22 +38,22 @@ export async function loadStructures<T>(
 
 	// Loop through all the files in the directory
 	for (const file of files) {
+		// Get the stats of the file
+		const statFile = await stat(new URL(`${dir}/${file}`));
+
+		// If the file is a directory and recursive is true, recursively load the structures in the directory
+		if (statFile.isDirectory() && recursive) {
+			structures.push(...(await loadStructures(new URL(`${dir}${file}`), predicate, recursive)));
+			continue;
+		}
+
 		// If the file is index.js or the file does not end with .js, skip the file
 		if (file === 'index.ts' || !file.endsWith('.ts')) {
 			continue;
 		}
 
-		// Get the stats of the file
-		const statFile = await stat(new URL(`${dir}${file}`));
-
-		// If the file is a directory and recursive is true, recursively load the structures in the directory
-		if (statFile.isDirectory() && recursive) {
-			structures.push(...(await loadStructures(`${dir}${file}`, predicate, recursive)));
-			continue;
-		}
-
 		// Import the structure dynamically from the file
-		const structure = (await import(`${dir}${file}`)).default;
+		const structure = (await import(`${dir}/${file}`)).default;
 
 		// If the structure is a valid structure, add it
 		if (predicate(structure)) {

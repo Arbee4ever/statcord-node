@@ -10,11 +10,10 @@ import {
 } from "discord.js";
 import {Status} from "../../util/enums.ts";
 import {getGuildValue, getUserGuildValue} from "../../util/database.ts";
-import {StatcordClient} from "../../util/statcordClient.ts";
 
-export let status = Status.ACTIVE;
+export let status: string= Status.ACTIVE;
 
-export function setStatus(newStatus: Status) {
+export function setStatus(newStatus: string) {
 	status = newStatus;
 	return status;
 }
@@ -32,8 +31,8 @@ export async function execute(interaction: ContextMenuCommandInteraction) {
 		return;
 	}
 
-	const currentScores = await getUserGuildValue(interaction.guild!.id, user.id, "textmessages", "voiceseconds")
-	const currentConfig = await getGuildValue(interaction.guild!.id, "msgsperpoint", "secondsperpoint")
+	const currentScores = (await getUserGuildValue(interaction.guild!.id, user.id, "textmessages", "voiceseconds"))!
+	const currentConfig = (await getGuildValue(interaction.guild!.id, "msgsperpoint", "secondsperpoint"))!
 
 	const textScore = Math.round(currentScores.textmessages / currentConfig.msgsperpoint)
 	const voiceScore = Math.round(currentScores.voiceseconds / currentConfig.secondsperpoint)

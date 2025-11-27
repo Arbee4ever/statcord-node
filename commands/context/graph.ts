@@ -13,9 +13,9 @@ import {Status} from "../../util/enums.ts";
 import puppeteer from "puppeteer";
 import fs from "node:fs";
 
-export let status = Status.ACTIVE;
+export let status: string = Status.ACTIVE;
 
-export function setStatus(newStatus: Status) {
+export function setStatus(newStatus: string) {
 	status = newStatus;
 	return status;
 }
